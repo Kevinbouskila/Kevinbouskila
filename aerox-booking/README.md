@@ -129,3 +129,37 @@ en échec : c'est normal. La première vraie réservation aura lieu le samedi
 ## Fichiers à ne jamais committer
 
 `session.json`, `recon-out/`, `erreur.png` — voir `.gitignore`.
+
+## L'heure d'ouverture des réservations est inconnue — et on ne la devine pas
+
+La règle des 24h avant est fausse. Preuves accumulées :
+
+- **28 novembre, 10:00** (24h avant la séance) : `POST /attendees` → HTTP 400,
+  `api.error.attendee.anticipation` (« trop tôt »). Les 12 places étaient encore
+  toutes libres, donc la fenêtre n'avait pas ouvert avant samedi 10:00.
+  Plus tard ce samedi-là, le créneau était complet : la fenêtre ouvre donc
+  quelque part après 10:00 le samedi, et les places partent vite.
+- **4 décembre, 15:57** (42h avant) : même refus, deux fois de suite.
+
+Le club n'a jamais confirmé l'heure réelle. Plutôt que de parier sur une valeur
+(un correctif du 28 novembre supposait 23h — jamais vérifié, et jamais poussé),
+le script **sonde** :
+
+- `bookingOpensHoursBefore: null` → aucune attente, tentative immédiate.
+- Un refus `anticipation` ne coupe pas la boucle : il ne veut dire que
+  « pas encore ouvert ». Les refus de droit d'accès (`no-valid-tag`) et un
+  créneau complet, eux, restent définitifs.
+- 70 tentatives espacées de 55 s ≈ 64 min de sondage par exécution, et la tâche
+  planifiée se déclenche **toutes les heures le samedi de 08:45 à 22:45** :
+  la couverture est continue, à la minute près, sans qu'aucun processus n'ait à
+  survivre quinze heures dans un conteneur éphémère.
+
+Ce qui rendrait la réservation fiable à coup sûr : demander au Centre 16 à
+partir de quelle heure la réservation ouvre. Avec 12 places et une heure
+d'ouverture inconnue, le sondage maximise les chances mais ne les garantit pas.
+
+## Ce qui ne tourne PAS sur le Mac de Kevin
+
+Rien. Tout s'exécute dans un conteneur cloud Anthropic, déclenché par une tâche
+planifiée côté serveur. L'état du Mac (éteint, en veille, débranché) n'a jamais
+eu le moindre effet sur ces réservations.
