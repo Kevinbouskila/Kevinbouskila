@@ -7,8 +7,8 @@
   "startTime": "10:00",
   "timezone": "Europe/Paris",
   "retry": {
-    "attempts": 40,
-    "delaySeconds": 5
+    "attempts": 70,
+    "delaySeconds": 55
   },
   "selectors": {
     "loginConnectButton": "button:has-text(\"Se connecter\")",
@@ -19,6 +19,6 @@
     "courseCard": ".MuiPaper-root.MuiGrid-container",
     "bookButton": "button:has-text(\"S'inscrire\")"
   },
-  "bookingOpensHoursBefore": 24,
-  "maxWaitMinutes": 150
+  "bookingOpensHoursBefore": null,
+  "maxWaitMinutes": 0
 }

@@ -67,7 +67,10 @@ function zonedInstant(dateIso, timeHm, tz) {
 
 /** Le club n'ouvre la réservation que 24h avant la séance, pour éviter que
  *  les créneaux soient bloqués des semaines à l'avance. */
+/** Instant d'ouverture des réservations, ou null si le club ne l'a pas
+ *  confirmé : dans ce cas on ne devine pas, on sonde dès maintenant. */
 function opensAt(dateIso) {
+  if (config.bookingOpensHoursBefore == null) return null;
   return zonedInstant(dateIso, config.startTime, config.timezone) - config.bookingOpensHoursBefore * 3600 * 1000;
 }
 
@@ -172,8 +175,13 @@ async function attemptBooking(page, date) {
   await settle(page);
   await page.waitForTimeout(3000);
 
-  // Un refus de l'API est définitif : réessayer n'y changera rien.
+  // Tous les refus ne se valent pas. « anticipation » veut seulement dire
+  // « trop tôt » : la fenêtre n'est pas encore ouverte, il faut réessayer.
+  // Un refus de droit d'accès, lui, ne changera pas en réessayant.
   if (lastRejection) {
+    if (/anticipation/i.test(lastRejection.detail)) {
+      return { status: 'trop tôt', refus: lastRejection.detail, text };
+    }
     return { status: 'refusé par le site', refus: lastRejection.detail, text };
   }
 
@@ -202,12 +210,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const date = targetDate();
 const open = opensAt(date);
 log(`Cible : ${config.courseName} ${config.startTime} — ${dayLabel(date)} (${date})${dryRun ? ' [dry-run]' : ''}`);
-log(`Ouverture des réservations : ${new Intl.DateTimeFormat('fr-FR', { timeZone: config.timezone, dateStyle: 'full', timeStyle: 'short' }).format(new Date(open))}`);
+log(open === null
+  ? "Heure d'ouverture des réservations inconnue : sondage immédiat jusqu'à obtention de la place."
+  : `Ouverture des réservations : ${new Intl.DateTimeFormat('fr-FR', { timeZone: config.timezone, dateStyle: 'full', timeStyle: 'short' }).format(new Date(open))}`);
 
 // On n'ouvre le navigateur que peu avant l'ouverture : attendre à vide coûte
 // moins qu'un navigateur laissé ouvert une heure.
 const LEAD_MS = 3 * 60 * 1000;
-const untilOpen = open - Date.now();
+const untilOpen = open === null ? 0 : open - Date.now();
 if (untilOpen > config.maxWaitMinutes * 60000) {
   log(`Ouverture dans ${Math.round(untilOpen / 60000)} min, soit plus que l'attente autorisée (${config.maxWaitMinutes} min) : tentative immédiate.`);
 } else if (untilOpen > LEAD_MS) {
@@ -227,7 +237,7 @@ try {
   await login(page, date);
 
   // Connexion faite avant l'ouverture : il ne reste que le clic à jouer.
-  const remaining = open - Date.now();
+  const remaining = open === null ? 0 : open - Date.now();
   if (remaining > 0 && remaining <= config.maxWaitMinutes * 60000) {
     log(`Ouverture dans ${Math.round(remaining / 1000)} s, attente.`);
     await page.waitForTimeout(remaining);
@@ -238,6 +248,7 @@ try {
     result = await attemptBooking(page, date);
     log(`Tentative ${i}/${config.retry.attempts} : ${result.status}`);
     if (ok(result.status) || ['complet', 'refusé par le site'].includes(result.status)) break;
+    if (result.status === 'trop tôt') log('Fenêtre pas encore ouverte : on continue à sonder.');
     if (i < config.retry.attempts) await page.waitForTimeout(config.retry.delaySeconds * 1000);
   }
 } catch (error) {
