@@ -244,10 +244,22 @@ try {
   }
 
   // Le créneau peut s'ouvrir avec un léger décalage : on réessaie en rafale.
+  // Un cours absent du planning ne va pas y apparaître en cours de journée :
+  // les séances sont publiées des semaines à l'avance. Insister 70 fois ne
+  // sert qu'à brasser du vent pendant des heures.
+  const MAX_INTROUVABLE = 5;
+  let introuvable = 0;
+
   for (let i = 1; i <= config.retry.attempts; i++) {
     result = await attemptBooking(page, date);
     log(`Tentative ${i}/${config.retry.attempts} : ${result.status}`);
     if (ok(result.status) || ['complet', 'refusé par le site'].includes(result.status)) break;
+    introuvable = result.status === 'introuvable' ? introuvable + 1 : 0;
+    if (introuvable >= MAX_INTROUVABLE) {
+      log(`Cours absent du planning après ${MAX_INTROUVABLE} vérifications : il n'a pas lieu ce jour-là. Arrêt.`);
+      result = { ...result, status: 'absent du planning' };
+      break;
+    }
     if (result.status === 'trop tôt') log('Fenêtre pas encore ouverte : on continue à sonder.');
     if (i < config.retry.attempts) await page.waitForTimeout(config.retry.delaySeconds * 1000);
   }

@@ -163,3 +163,17 @@ d'ouverture inconnue, le sondage maximise les chances mais ne les garantit pas.
 Rien. Tout s'exécute dans un conteneur cloud Anthropic, déclenché par une tâche
 planifiée côté serveur. L'état du Mac (éteint, en veille, débranché) n'a jamais
 eu le moindre effet sur ces réservations.
+
+## Un cours absent du planning n'est pas une panne
+
+Le 25 décembre 2026, la cible du dimanche 27 revenait « introuvable ». Vérification
+faite sur le planning complet : **le club ne programme rien les 26 et 27 décembre**
+(le planning saute du mercredi 30 décembre au samedi 2 janvier). Le cours n'existait
+tout simplement pas.
+
+Les séances étant publiées des semaines à l'avance, un cours absent au début d'une
+journée n'y apparaîtra pas en cours de route. Le script s'arrête donc après
+5 vérifications infructueuses avec le statut `absent du planning`, au lieu
+d'enchaîner 70 tentatives pendant des heures.
+
+Créneau Hyrox dimanche 10:00 confirmé présent les 3 et 10 janvier 2027.
